@@ -20,3 +20,10 @@ logs
 # OS
 .DS_Store
 Thumbs.db
+
+# backups
+backend/backups/
+
+# build
+backend/dist/
+frontend/dist/
