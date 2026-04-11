@@ -1,0 +1,85 @@
+require("dotenv").config();
+
+const express = require("express");
+const cors = require("cors");
+const pool = require("./src/db/pool");
+const customersRouter = require("./src/routes/customers");
+const transactionsRouter = require("./src/routes/transactions");
+const machinesRouter = require("./src/routes/machines");
+const itemsRouter = require("./src/routes/items");
+const dealersRouter = require("./src/routes/dealers");
+const workspaceRouter = require("./src/routes/workspace");
+const dealerWorkspaceRouter = require("./src/routes/dealerWorkspace");
+const dashboardRouter = require("./src/routes/dashboard");
+const adminRouter = require("./src/routes/admin");
+
+const cron = require("node-cron");
+const { runBackup } = require("./src/services/backupService");
+
+const app = express();
+
+const allowedOrigins = [
+  "http://localhost:5173",
+  "http://localhost:3000",
+  process.env.FRONTEND_URL,
+].filter(Boolean);
+
+app.use(
+  cors({
+    origin: allowedOrigins,
+    credentials: true,
+  })
+);
+
+app.use(express.json());
+
+app.get("/", (req, res) => {
+  res.send("Ledger backend is running");
+});
+
+// 1) Health check
+app.get("/api/health", (req, res) => {
+  res.json({ ok: true, message: "Backend is running" });
+});
+
+// 2) DB test endpoint
+app.get("/api/db-test", async (req, res) => {
+  try {
+    const result = await pool.query("SELECT NOW() as server_time;");
+    res.json({ ok: true, server_time: result.rows[0].server_time });
+  } catch (err) {
+    console.error("DB test failed:", err);
+    res.status(500).json({
+      ok: false,
+      error: "Database connection failed",
+      detail: err.message,
+    });
+  }
+});
+
+app.use("/api/customers", customersRouter);
+app.use("/api/transactions", transactionsRouter);
+app.use("/api/machines", machinesRouter);
+app.use("/api/items", itemsRouter);
+app.use("/api/dealers", dealersRouter);
+app.use("/api/workspace", workspaceRouter);
+app.use("/api/dealer-workspace", dealerWorkspaceRouter);
+app.use("/api/dashboard", dashboardRouter);
+app.use("/api/admin", adminRouter);
+
+// Optional: only run cron outside local dev if you really want it in production
+if (process.env.ENABLE_BACKUPS === "true") {
+  cron.schedule("5 2 * * *", async () => {
+    try {
+      const out = await runBackup();
+      console.log("Daily backup created:", out.file);
+    } catch (err) {
+      console.error("Daily backup failed:", err.message);
+    }
+  });
+}
+
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
+});

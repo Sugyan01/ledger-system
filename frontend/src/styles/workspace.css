@@ -1,0 +1,237 @@
+.workspaceGrid {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  gap: 16px;
+}
+
+.card {
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 12px;
+  padding: 14px;
+}
+
+.rightPanel {
+  min-height: 400px;
+  padding: 16px;
+}
+
+.input,
+.select {
+  width: 100%;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid #ccc;
+}
+
+.buttonPrimary {
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid #222;
+  background: #111;
+  color: white;
+  cursor: pointer;
+}
+
+.buttonPrimary:disabled {
+  background: #ddd;
+  color: #333;
+  cursor: not-allowed;
+}
+
+.buttonGhost {
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid #ccc;
+  background: white;
+  cursor: pointer;
+}
+
+.smallText {
+  font-size: 12px;
+  color: #666;
+}
+
+.errorText {
+  color: red;
+}
+
+.hr {
+  margin: 16px 0;
+  border: none;
+  border-top: 1px solid #eee;
+}
+
+.modalBack {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: grid;
+  place-items: center;
+  z-index: 9999;
+}
+
+.modal {
+  width: 420px;
+  max-width: calc(100vw - 32px);
+  background: #fff;
+  border-radius: 10px;
+  padding: 16px;
+}
+
+.modal label {
+  display: block;
+  margin-top: 10px;
+  margin-bottom: 6px;
+  font-size: 13px;
+  opacity: 0.85;
+}
+
+.modal input {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+}
+
+/* ===== Directory (Customer/Dealer) ===== */
+.dirHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: linear-gradient(
+    135deg,
+    rgba(67, 56, 202, 0.1),
+    rgba(16, 185, 129, 0.08)
+  );
+}
+
+.dirTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.dirSub {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.dirWrap {
+  margin-top: 12px;
+}
+
+.dirSection {
+  margin: 14px 0 18px;
+  border: 1px solid var(--border);
+  background: white;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.04);
+}
+
+.dirSectionHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 14px;
+  background: rgba(2, 6, 23, 0.02);
+  border-bottom: 1px solid var(--border);
+}
+
+.dirLetter {
+  font-weight: 950;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+}
+
+.dirCount {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: white;
+}
+
+.dirList {
+  display: flex;
+  flex-direction: column;
+}
+
+.dirRow {
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  border: 0;
+  background: white;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.dirRow + .dirRow {
+  border-top: 1px solid var(--border);
+}
+
+.dirRow:hover {
+  background: rgba(67, 56, 202, 0.06);
+}
+
+.dirLeft {
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+}
+
+.dirAvatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+  color: var(--primary);
+  background: var(--primary-soft);
+  border: 1px solid var(--border);
+  flex: 0 0 auto;
+}
+
+.dirName {
+  font-weight: 900;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dirMeta {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dirRight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-weight: 800;
+  flex: 0 0 auto;
+}
+
+.dirHintPill {
+  font-size: 11px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: white;
+}
