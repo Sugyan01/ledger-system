@@ -7,31 +7,31 @@ export default function ItemsPage() {
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
 
-  // Add item
   const [name, setName] = useState("");
   const [unit, setUnit] = useState("");
   const [price, setPrice] = useState("");
   const [adding, setAdding] = useState(false);
   const [addErr, setAddErr] = useState("");
 
-  // inline price edit
-  const [priceEdit, setPriceEdit] = useState({}); // { [id]: "123" }
+  const [priceEdit, setPriceEdit] = useState({});
   const [savingId, setSavingId] = useState(null);
 
   async function load() {
     setErr("");
     setLoading(true);
+
     try {
       const data = await apiGet(
         `/api/items?all=1&search=${encodeURIComponent(search.trim())}`,
       );
+
       setItems(data.items || []);
 
-      // initialize price edit inputs
       const map = {};
       (data.items || []).forEach((it) => {
         map[it.id] = it.current_price == null ? "" : String(it.current_price);
       });
+
       setPriceEdit(map);
     } catch (e) {
       setErr(e.message);
@@ -47,27 +47,40 @@ export default function ItemsPage() {
 
   async function handleAdd() {
     setAddErr("");
+
     const n = name.trim();
-    if (!n) return setAddErr("Name is required");
+
+    if (!n) {
+      setAddErr("Item name is required.");
+      return;
+    }
 
     let p = null;
+
     if (price.trim() !== "") {
       const num = Number(price);
-      if (!Number.isFinite(num) || num < 0)
-        return setAddErr("Price must be a number ≥ 0");
+
+      if (!Number.isFinite(num) || num < 0) {
+        setAddErr("Please enter a valid price.");
+        return;
+      }
+
       p = num;
     }
 
     setAdding(true);
+
     try {
       await apiPost("/api/items", {
         name: n,
         unit: unit.trim(),
         current_price: p,
       });
+
       setName("");
       setUnit("");
       setPrice("");
+
       await load();
     } catch (e) {
       setAddErr(e.message);
@@ -80,14 +93,18 @@ export default function ItemsPage() {
     const v = priceEdit[id];
     const num = Number(v);
 
-    if (!Number.isFinite(num) || num < 0) {
-      alert("Price must be a number ≥ 0");
+    if (v === "" || !Number.isFinite(num) || num < 0) {
+      alert("Please enter a valid price.");
       return;
     }
 
     setSavingId(id);
+
     try {
-      await apiPatch(`/api/items/${id}/price`, { current_price: num });
+      await apiPatch(`/api/items/${id}/price`, {
+        current_price: num,
+      });
+
       await load();
     } catch (e) {
       alert(e.message);
@@ -98,6 +115,7 @@ export default function ItemsPage() {
 
   async function toggleActive(id) {
     setSavingId(id);
+
     try {
       await apiPatch(`/api/items/${id}/toggle-active`, {});
       await load();
@@ -109,98 +127,125 @@ export default function ItemsPage() {
   }
 
   const activeCount = useMemo(
-    () => items.filter((i) => i.is_active).length,
+    () => items.filter((item) => item.is_active).length,
     [items],
   );
 
+  const inactiveCount = items.length - activeCount;
+
   return (
-    <div className="card">
-      <div className="cardHead">
+    <div className="itemsPage">
+      <div className="itemsPageHeader">
         <div>
-          <h3 className="cardTitle">Item Master</h3>
-          <p className="cardSub">
-            Add items, update price, activate/deactivate
+          <div className="itemsEyebrow">INVENTORY MANAGEMENT</div>
+          <h1 className="itemsPageTitle">Items Catalogue</h1>
+          <p className="itemsPageDescription">
+            Manage your shop items, units and selling prices.
           </p>
         </div>
-        <span className="pill">
-          Active: {activeCount} / {items.length}
-        </span>
+
+        <button
+          className="itemsRefreshButton"
+          onClick={load}
+          disabled={loading}
+        >
+          <span
+            className={
+              loading ? "itemsRefreshIcon spinning" : "itemsRefreshIcon"
+            }
+          >
+            ↻
+          </span>
+          Refresh
+        </button>
       </div>
 
-      <div className="cardBody">
-        {/* Search */}
-        <div className="row" style={{ alignItems: "flex-end" }}>
-          <div style={{ flex: 1, minWidth: 240 }}>
-            <div className="label">Search</div>
-            <input
-              className="input"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by name or unit…"
-            />
+      <div className="itemsStatsGrid">
+        <div className="itemsStatCard">
+          <div className="itemsStatIcon itemsStatIconBlue">▤</div>
+          <div>
+            <div className="itemsStatLabel">Total Items</div>
+            <div className="itemsStatValue">{items.length}</div>
+            <div className="itemsStatHint">In your catalogue</div>
           </div>
-          <button className="btn btnPrimary" onClick={load} disabled={loading}>
-            {loading ? "Loading…" : "Search"}
-          </button>
         </div>
 
-        {err && <div className="alertError">{err}</div>}
+        <div className="itemsStatCard">
+          <div className="itemsStatIcon itemsStatIconGreen">✓</div>
+          <div>
+            <div className="itemsStatLabel">Active Items</div>
+            <div className="itemsStatValue">{activeCount}</div>
+            <div className="itemsStatHint">Available for transactions</div>
+          </div>
+        </div>
 
-        <div style={{ height: 14 }} />
+        <div className="itemsStatCard">
+          <div className="itemsStatIcon itemsStatIconGray">Ⅱ</div>
+          <div>
+            <div className="itemsStatLabel">Inactive Items</div>
+            <div className="itemsStatValue">{inactiveCount}</div>
+            <div className="itemsStatHint">Currently disabled</div>
+          </div>
+        </div>
+      </div>
 
-        {/* Add item */}
-        <div className="card" style={{ boxShadow: "none" }}>
-          <div className="cardHead">
+      <div className="itemsMainGrid">
+        <section className="itemsPanel itemsAddPanel">
+          <div className="itemsPanelHeader">
             <div>
-              <h4 className="cardTitle">Add New Item</h4>
-              <p className="cardSub">
-                Unit is free-text (kg, pcs, ft, bundle, etc.)
+              <h2 className="itemsPanelTitle">Add New Item</h2>
+              <p className="itemsPanelSubtitle">
+                Create a new product in your catalogue.
               </p>
             </div>
+            <div className="itemsAddIcon">＋</div>
           </div>
-          <div className="cardBody">
-            <div className="row">
-              <div style={{ flex: 2, minWidth: 220 }}>
-                <div className="label">Name *</div>
+
+          <div className="itemsForm">
+            <div className="itemsFormField">
+              <label htmlFor="item-name">
+                Item Name <span>*</span>
+              </label>
+              <input
+                id="item-name"
+                className="itemsInput"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Cement"
+              />
+            </div>
+
+            <div className="itemsFormRow">
+              <div className="itemsFormField">
+                <label htmlFor="item-unit">Unit</label>
                 <input
-                  className="input"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Cement"
-                />
-              </div>
-              <div style={{ flex: 1, minWidth: 140 }}>
-                <div className="label">Unit</div>
-                <input
-                  className="input"
+                  id="item-unit"
+                  className="itemsInput"
                   value={unit}
                   onChange={(e) => setUnit(e.target.value)}
-                  placeholder="kg / pcs / ft"
+                  placeholder="e.g. Bag, kg, pcs"
                 />
               </div>
-              <div style={{ flex: 1, minWidth: 140 }}>
-                <div className="label">Current Price</div>
+
+              <div className="itemsFormField">
+                <label htmlFor="item-price">Current Price</label>
                 <input
-                  className="input"
+                  id="item-price"
+                  className="itemsInput"
+                  type="number"
+                  min="0"
                   value={price}
                   onChange={(e) => setPrice(e.target.value)}
-                  placeholder="e.g. 120"
+                  placeholder="Rs. 0"
                 />
               </div>
             </div>
 
-            {addErr && <div className="alertError">{addErr}</div>}
+            {addErr && <div className="itemsError">{addErr}</div>}
 
-            <div
-              style={{
-                marginTop: 12,
-                display: "flex",
-                justifyContent: "flex-end",
-                gap: 10,
-              }}
-            >
+            <div className="itemsFormActions">
               <button
-                className="btn"
+                className="itemsButton itemsButtonLight"
                 onClick={() => {
                   setName("");
                   setUnit("");
@@ -211,104 +256,210 @@ export default function ItemsPage() {
               >
                 Clear
               </button>
+
               <button
-                className="btn btnPrimary"
+                className="itemsButton itemsButtonPrimary"
                 onClick={handleAdd}
                 disabled={adding}
               >
-                {adding ? "Adding…" : "Add Item"}
+                {adding ? "Adding..." : "+ Add Item"}
               </button>
             </div>
           </div>
-        </div>
+        </section>
 
-        <div style={{ height: 16 }} />
+        <section className="itemsPanel itemsCataloguePanel">
+          <div className="itemsPanelHeader itemsCatalogueHeader">
+            <div>
+              <h2 className="itemsPanelTitle">Your Catalogue</h2>
+              <p className="itemsPanelSubtitle">
+                View and manage all registered items.
+              </p>
+            </div>
 
-        {/* Items table */}
-        <div className="tableWrap">
-          <table className="table" style={{ minWidth: 900 }}>
-            <thead>
-              <tr>
-                <th style={{ width: 80 }}>ID</th>
-                <th>Name</th>
-                <th style={{ width: 140 }}>Unit</th>
-                <th style={{ width: 220 }}>Price</th>
-                <th style={{ width: 140 }}>Status</th>
-                <th style={{ width: 200 }}>Actions</th>
-              </tr>
-            </thead>
+            <span className="itemsCountBadge">{items.length} items</span>
+          </div>
 
-            <tbody>
-              {items.map((it) => (
-                <tr key={it.id}>
-                  <td>{it.id}</td>
-                  <td style={{ fontWeight: 800 }}>{it.name}</td>
-                  <td>{it.unit || <span className="muted">—</span>}</td>
+          <div className="itemsSearchBar">
+            <div className="itemsSearchInputWrap">
+              <span className="itemsSearchIcon">⌕</span>
+              <input
+                className="itemsSearchInput"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") load();
+                }}
+                placeholder="Search items by name or unit..."
+              />
+              {search && (
+                <button
+                  className="itemsClearSearch"
+                  onClick={async () => {
+                    setSearch("");
+                    try {
+                      const data = await apiGet("/api/items?all=1&search=");
+                      setItems(data.items || []);
 
-                  <td>
-                    <div className="row" style={{ alignItems: "center" }}>
-                      <input
-                        className="input"
-                        style={{ maxWidth: 160 }}
-                        value={priceEdit[it.id] ?? ""}
-                        onChange={(e) =>
-                          setPriceEdit((p) => ({
-                            ...p,
-                            [it.id]: e.target.value,
-                          }))
-                        }
-                        placeholder="0"
-                      />
-                      <button
-                        className="btn btnPrimary"
-                        disabled={savingId === it.id}
-                        onClick={() => savePrice(it.id)}
-                      >
-                        {savingId === it.id ? "Saving…" : "Save"}
-                      </button>
-                    </div>
-                    <div className="muted" style={{ marginTop: 6 }}>
-                      Current:{" "}
-                      {it.current_price == null
-                        ? "—"
-                        : `Rs ${Number(it.current_price).toFixed(2)}`}
-                    </div>
-                  </td>
-
-                  <td>
-                    {it.is_active ? (
-                      <span className="pill pillCredit">Active</span>
-                    ) : (
-                      <span className="pill pillDebit">Inactive</span>
-                    )}
-                  </td>
-
-                  <td>
-                    <button
-                      className="btn btnDanger"
-                      disabled={savingId === it.id}
-                      onClick={() => toggleActive(it.id)}
-                    >
-                      {it.is_active ? "Deactivate" : "Activate"}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-
-              {items.length === 0 && (
-                <tr>
-                  <td
-                    colSpan="6"
-                    style={{ textAlign: "center", padding: 14 }}
-                    className="muted"
-                  >
-                    No items found.
-                  </td>
-                </tr>
+                      const map = {};
+                      (data.items || []).forEach((it) => {
+                        map[it.id] =
+                          it.current_price == null
+                            ? ""
+                            : String(it.current_price);
+                      });
+                      setPriceEdit(map);
+                    } catch (e) {
+                      setErr(e.message);
+                    }
+                  }}
+                  title="Clear search"
+                >
+                  ×
+                </button>
               )}
-            </tbody>
-          </table>
-        </div>
+            </div>
+
+            <button
+              className="itemsButton itemsSearchButton"
+              onClick={load}
+              disabled={loading}
+            >
+              {loading ? "Searching..." : "Search"}
+            </button>
+          </div>
+
+          {err && <div className="itemsError itemsLoadError">{err}</div>}
+
+          <div className="itemsTableWrap">
+            <table className="itemsTable">
+              <thead>
+                <tr>
+                  <th>ITEM</th>
+                  <th>UNIT</th>
+                  <th>PRICE</th>
+                  <th>STATUS</th>
+                  <th className="itemsActionsHeading">ACTIONS</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {items.map((item) => (
+                  <tr key={item.id}>
+                    <td>
+                      <div className="itemsNameCell">
+                        <div className="itemsItemAvatar">
+                          {item.name?.charAt(0)?.toUpperCase() || "I"}
+                        </div>
+                        <div>
+                          <div className="itemsItemName">{item.name}</div>
+                          <div className="itemsItemId">ID: #{item.id}</div>
+                        </div>
+                      </div>
+                    </td>
+
+                    <td>
+                      <span className="itemsUnit">{item.unit || "—"}</span>
+                    </td>
+
+                    <td>
+                      <div className="itemsPriceCell">
+                        <div className="itemsPriceInputWrap">
+                          <span>Rs.</span>
+                          <input
+                            type="number"
+                            min="0"
+                            className="itemsPriceInput"
+                            value={priceEdit[item.id] ?? ""}
+                            onChange={(e) =>
+                              setPriceEdit((prev) => ({
+                                ...prev,
+                                [item.id]: e.target.value,
+                              }))
+                            }
+                            placeholder="0"
+                          />
+                        </div>
+
+                        <button
+                          className="itemsSaveButton"
+                          disabled={savingId === item.id}
+                          onClick={() => savePrice(item.id)}
+                        >
+                          {savingId === item.id ? "Saving..." : "Save"}
+                        </button>
+                      </div>
+
+                      <div className="itemsCurrentPrice">
+                        Current:{" "}
+                        {item.current_price == null
+                          ? "Not set"
+                          : `Rs. ${Number(item.current_price).toFixed(2)}`}
+                      </div>
+                    </td>
+
+                    <td>
+                      <span
+                        className={
+                          item.is_active
+                            ? "itemsStatus itemsStatusActive"
+                            : "itemsStatus itemsStatusInactive"
+                        }
+                      >
+                        <span className="itemsStatusDot" />
+                        {item.is_active ? "Active" : "Inactive"}
+                      </span>
+                    </td>
+
+                    <td>
+                      <button
+                        className={
+                          item.is_active
+                            ? "itemsToggleButton itemsDeactivateButton"
+                            : "itemsToggleButton itemsActivateButton"
+                        }
+                        disabled={savingId === item.id}
+                        onClick={() => toggleActive(item.id)}
+                      >
+                        {savingId === item.id
+                          ? "Please wait..."
+                          : item.is_active
+                            ? "Deactivate"
+                            : "Activate"}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+
+                {!loading && items.length === 0 && (
+                  <tr>
+                    <td colSpan="5">
+                      <div className="itemsEmptyState">
+                        <div className="itemsEmptyIcon">▤</div>
+                        <div className="itemsEmptyTitle">No items found</div>
+                        <p>
+                          {search
+                            ? "Try another search term."
+                            : "Add your first item using the form."}
+                        </p>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="itemsTableFooter">
+            <span>
+              Showing <strong>{items.length}</strong> items
+            </span>
+            <span>
+              <span className="itemsFooterDot" />
+              Catalogue updated from your shop records
+            </span>
+          </div>
+        </section>
       </div>
     </div>
   );

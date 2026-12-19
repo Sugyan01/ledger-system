@@ -76,6 +76,7 @@ export default function DealersWorkspace() {
   }
 
   async function loadDealer(id) {
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     setErr("");
     try {
       const data = await apiGet(`/api/dealer-workspace/dealer/${id}`);
@@ -88,6 +89,7 @@ export default function DealersWorkspace() {
   }
 
   function closeDealer() {
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     setWorkspace(null);
     setSearchText("");
     setResults([]);
@@ -174,9 +176,13 @@ export default function DealersWorkspace() {
   }
 
   return (
-    <div className="grid">
+    <div
+      className={`grid dealerWorkspacePage ${workspace?.dealer ? "dealerWorkspaceFull" : ""}`}
+    >
       {/* Left */}
-      <aside className="card">
+      <aside
+        className={`card dealerDirectoryPanel ${workspace?.dealer ? "dealerDirectoryHidden" : ""}`}
+      >
         <div className="cardHead">
           <div>
             <h3 className="cardTitle">Dealers</h3>
@@ -345,234 +351,281 @@ export default function DealersWorkspace() {
       <section className="card">
         <div className="cardBody">
           {!workspace ? (
-            <div>
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                }}
-              >
-                <div className="dirHeader">
-                  <h3 className="dirTittle" style={{ margin: 0 }}>
-                    Dealer List
-                  </h3>
+            <section className="customerDirectory">
+              <div className="customerPageHeading">
+                <div>
+                  <span className="customerEyebrow">DEALER MANAGEMENT</span>
+                  <h2>Dealer Directory</h2>
+                  <p>
+                    Browse dealer accounts and keep track of outstanding
+                    creditors.
+                  </p>
                 </div>
-                <select
-                  className="input"
-                  style={{ width: 210 }}
-                  value={dirSort}
-                  onChange={(e) => setDirSort(e.target.value)}
-                >
-                  <option value="name_asc">A → Z</option>
-                  <option value="balance_desc">Balance: High → Low</option>
-                  <option value="balance_asc">Balance: Low → High</option>
-                </select>
-                <button
-                  className="btn"
-                  onClick={loadDealerDirectory}
-                  disabled={directoryLoading}
-                >
-                  {directoryLoading ? "Loading…" : "Refresh"}
-                </button>
+
+                <div className="customerDirectoryControls">
+                  <select
+                    className="input customerSortSelect"
+                    value={dirSort}
+                    onChange={(e) => setDirSort(e.target.value)}
+                  >
+                    <option value="name_asc">Name: A–Z</option>
+                    <option value="balance_desc">Balance: High to Low</option>
+                    <option value="balance_asc">Balance: Low to High</option>
+                  </select>
+
+                  <button
+                    className="btn"
+                    onClick={loadDealerDirectory}
+                    disabled={directoryLoading}
+                  >
+                    {directoryLoading ? "Refreshing…" : "↻ Refresh"}
+                  </button>
+                </div>
+              </div>
+
+              <div className="customerDirectorySummary">
+                <div className="directorySummaryItem">
+                  <span className="directorySummaryLabel">Total Dealers</span>
+                  <strong>{directoryDealers.length}</strong>
+                </div>
+
+                <div className="directorySummaryItem">
+                  <span className="directorySummaryLabel">
+                    Outstanding Creditors
+                  </span>
+                  <strong>
+                    Rs{" "}
+                    {formatMoney(
+                      directoryDealers.reduce(
+                        (total, dealer) =>
+                          total +
+                          Math.max(0, Number(dealer.closing_balance || 0)),
+                        0,
+                      ),
+                    )}
+                  </strong>
+                </div>
               </div>
 
               {directoryError && (
-                <div className="alertError" style={{ marginTop: 12 }}>
-                  {directoryError}
+                <div className="alertError customerError">{directoryError}</div>
+              )}
+
+              {directoryLoading && (
+                <div className="customerEmptyState">
+                  <div className="customerLoadingIcon">↻</div>
+                  <strong>Loading dealers</strong>
+                  <p>Please wait while we fetch your dealer directory.</p>
                 </div>
               )}
 
               {!directoryLoading && directoryDealers.length === 0 && (
-                <div className="sectionHint" style={{ marginTop: 12 }}>
-                  No dealers found.
+                <div className="customerEmptyState">
+                  <div className="customerEmptyIcon">♙</div>
+                  <strong>No dealers yet</strong>
+                  <p>
+                    Search for an existing dealer or create a new account using
+                    the panel on the left.
+                  </p>
                 </div>
               )}
 
-              {!directoryLoading &&
-                directoryDealers.length > 0 &&
-                dirSort == "name_asc" && (
-                  <div style={{ marginTop: 12 }}>
-                    {Object.entries(
-                      directoryDealers.reduce((acc, d) => {
-                        const first =
-                          (d.name || "?").trim().charAt(0).toUpperCase() || "?";
-                        if (!acc[first]) acc[first] = [];
-                        acc[first].push(d);
+              {!directoryLoading && directoryDealers.length > 0 && (
+                <div className="customerDirectoryList">
+                  {dirSort === "name_asc" ? (
+                    Object.entries(
+                      directoryDealers.reduce((acc, dealer) => {
+                        const letter =
+                          (dealer.name || "?").trim().charAt(0).toUpperCase() ||
+                          "?";
+                        if (!acc[letter]) acc[letter] = [];
+                        acc[letter].push(dealer);
                         return acc;
                       }, {}),
                     )
                       .sort(([a], [b]) => a.localeCompare(b))
-                      .map(([letter, list]) => (
-                        <div key={letter} className="dirSection">
+                      .map(([letter, dealers]) => (
+                        <div className="dirSection" key={letter}>
                           <div className="dirSectionHead">
-                            <div className="dirCount">{list.length} </div>
+                            <span className="dirLetter">{letter}</span>
+                            <span className="dirCount">
+                              {dealers.length} dealers
+                            </span>
                           </div>
 
                           <div className="dirList">
-                            {list
-                              .sort((x, y) =>
-                                (x.name || "").localeCompare(y.name || ""),
+                            {dealers
+                              .sort((a, b) =>
+                                (a.name || "").localeCompare(b.name || ""),
                               )
-                              .map((d) => (
+                              .map((dealer) => (
                                 <button
-                                  key={d.id}
+                                  key={dealer.id}
                                   className="dirRow"
-                                  onClick={() => loadDealer(d.id)}
+                                  onClick={() => loadDealer(dealer.id)}
                                 >
                                   <div className="dirLeft">
                                     <div className="dirAvatar">
-                                      {(d.name || "?")
+                                      {(dealer.name || "?")
                                         .trim()
                                         .charAt(0)
                                         .toUpperCase()}
                                     </div>
 
-                                    <div style={{ minWidth: 0 }}>
-                                      <div className="dirName">{d.name}</div>
+                                    <div className="customerDirectoryInfo">
+                                      <div className="dirName">
+                                        {dealer.name}
+                                      </div>
                                       <div className="dirMeta">
-                                        {d.phone || "-"}{" "}
-                                        {d.address ? `• ${d.address}` : ""}
+                                        {dealer.phone || "No phone"}
+                                        {dealer.address
+                                          ? ` · ${dealer.address}`
+                                          : ""}
                                       </div>
                                     </div>
                                   </div>
 
                                   <div className="dirRight">
                                     <span
-                                      className="dirHintPill"
-                                      style={{
-                                        borderColor: "var(--border)",
-                                        color:
-                                          Number(d.closing_balance || 0) > 0
-                                            ? "var(--debit)"
-                                            : "var(--credit)",
-                                        fontWeight: 900,
-                                      }}
-                                      title="Closing balance"
+                                      className={`dirHintPill ${
+                                        Number(dealer.closing_balance || 0) > 0
+                                          ? "customerBalanceDue"
+                                          : Number(
+                                                dealer.closing_balance || 0,
+                                              ) < 0
+                                            ? "customerBalanceAdvance"
+                                            : "customerBalanceClear"
+                                      }`}
                                     >
-                                      Rs {formatMoney(d.closing_balance || 0)}
+                                      Rs{" "}
+                                      {formatMoney(dealer.closing_balance || 0)}
                                     </span>
-                                    <span className="dirHintPill">Open</span>
-                                    <span>→</span>
+
+                                    <span className="customerOpenLabel">
+                                      Open account →
+                                    </span>
                                   </div>
                                 </button>
                               ))}
                           </div>
                         </div>
-                      ))}
-                  </div>
-                )}
-              {dirSort !== "name_asc" && (
-                <div className="dirSection">
-                  <div className="dirSectionHead">
-                    <div className="dirLetter">Sorted by balance</div>
-                    <div className="dirCount">{sortedDirectory.length}</div>
-                  </div>
+                      ))
+                  ) : (
+                    <div className="dirSection">
+                      <div className="dirSectionHead">
+                        <span className="dirLetter">
+                          Sorted by outstanding balance
+                        </span>
+                        <span className="dirCount">
+                          {sortedDirectory.length} dealers
+                        </span>
+                      </div>
 
-                  <div className="dirList">
-                    {sortedDirectory.map((d) => (
-                      <button
-                        key={d.id}
-                        className="dirRow"
-                        onClick={() => loadDealer(d.id)}
-                      >
-                        <div className="dirLeft">
-                          <div className="dirAvatar">
-                            {(d.name || "?").trim().charAt(0).toUpperCase()}
-                          </div>
-                          <div style={{ minWidth: 0 }}>
-                            <div className="dirName">{d.name}</div>
-                            <div className="dirMeta">
-                              {d.phone || "-"}{" "}
-                              {d.address ? `• ${d.address}` : ""}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="dirRight">
-                          <span
-                            className="dirHintPill"
-                            style={{
-                              color:
-                                Number(d.closing_balance || 0) > 0
-                                  ? "var(--debit)"
-                                  : "var(--credit)",
-                              fontWeight: 900,
-                            }}
+                      <div className="dirList">
+                        {sortedDirectory.map((dealer) => (
+                          <button
+                            key={dealer.id}
+                            className="dirRow"
+                            onClick={() => loadDealer(dealer.id)}
                           >
-                            Rs {formatMoney(d.closing_balance || 0)}
-                          </span>
-                          <span className="dirHintPill">Open</span>
-                          <span>→</span>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
+                            <div className="dirLeft">
+                              <div className="dirAvatar">
+                                {(dealer.name || "?")
+                                  .trim()
+                                  .charAt(0)
+                                  .toUpperCase()}
+                              </div>
+
+                              <div className="customerDirectoryInfo">
+                                <div className="dirName">{dealer.name}</div>
+                                <div className="dirMeta">
+                                  {dealer.phone || "No phone"}
+                                  {dealer.address ? ` · ${dealer.address}` : ""}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="dirRight">
+                              <span
+                                className={`dirHintPill ${
+                                  Number(dealer.closing_balance || 0) > 0
+                                    ? "customerBalanceDue"
+                                    : Number(dealer.closing_balance || 0) < 0
+                                      ? "customerBalanceAdvance"
+                                      : "customerBalanceClear"
+                                }`}
+                              >
+                                Rs {formatMoney(dealer.closing_balance || 0)}
+                              </span>
+
+                              <span className="customerOpenLabel">
+                                Open account →
+                              </span>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
-            </div>
+            </section>
           ) : (
-            <>
-              <div
-                style={{
-                  background: "#219716",
-                  marginTop: 12,
-                  display: "flex",
-                  gap: 10,
-                  flexWrap: "wrap",
-                }}
-              ></div>
-
-              <button
-                style={{
-                  background: "#54a54d",
-                  margin: 5,
-                  color: "white",
-                }}
-                className="btn"
-                onClick={() =>
-                  window.open(
-                    `/api/dealer-workspace/dealer/${workspace.dealer.id}/export`,
-                    "_blank",
-                  )
-                }
-              >
-                Export (CSV)
+            <div className="customerLedgerPage">
+              <button className="customerBackButton" onClick={closeDealer}>
+                ← Back to Dealer Directory
               </button>
 
-              <button
-                className="btn"
-                style={{
-                  background: "#2b6adf",
-                  margin: 5,
-                  color: "white",
-                }}
-                onClick={() =>
-                  printLedger({
-                    title: "Dealer Ledger",
-                    subtitle: workspace.dealer.name,
-                    rows: workspace.ledger || [],
-                    closing: workspace.closing_balance,
-                  })
-                }
-              >
-                Print
-              </button>
+              <div className="customerLedgerTop">
+                <div>
+                  <span className="customerEyebrow">
+                    DEALER ACCOUNT / LEDGER
+                  </span>
+                  <h2>{workspace.dealer.name}</h2>
+                  <p>
+                    Manage dealer payments, purchases and account transactions.
+                  </p>
+                </div>
 
-              <button
-                className="btn btnDanger"
-                style={{
-                  background: "#e94343",
-                  margin: 5,
-                  color: "white",
-                }}
-                onClick={() => {
-                  setDeleteErr("");
-                  setDeleteOpen(true);
-                }}
-              >
-                Delete Ledger
-              </button>
+                <div className="customerLedgerActions">
+                  <button
+                    className="btn customerExportButton"
+                    onClick={() =>
+                      window.open(
+                        `/api/dealer-workspace/dealer/${workspace.dealer.id}/export`,
+                        "_blank",
+                      )
+                    }
+                  >
+                    ↓ Export CSV
+                  </button>
+
+                  <button
+                    className="btn customerPrintButton"
+                    onClick={() =>
+                      printLedger({
+                        title: "Dealer Ledger",
+                        subtitle: workspace.dealer.name,
+                        rows: workspace.ledger || [],
+                        closing: workspace.closing_balance,
+                      })
+                    }
+                  >
+                    Print Ledger
+                  </button>
+
+                  <button
+                    className="btn btnDanger customerDeleteButton"
+                    onClick={() => {
+                      setDeleteErr("");
+                      setDeletePassword("");
+                      setDeleteOpen(true);
+                    }}
+                  >
+                    Delete Ledger
+                  </button>
+                </div>
+              </div>
 
               <DealerWorkspaceHeader
                 dealer={workspace.dealer}
@@ -580,7 +633,6 @@ export default function DealersWorkspace() {
                 ledger={workspace.ledger || []}
               />
 
-              {/* Payment to dealer */}
               <div style={{ marginTop: 16 }}>
                 <PaymentCard onSubmit={addDealerPayment} />
               </div>
@@ -597,7 +649,7 @@ export default function DealersWorkspace() {
                   onWorkspaceUpdate={(ws) => setWorkspace(ws)}
                 />
               </div>
-            </>
+            </div>
           )}
         </div>
         {deleteOpen && (

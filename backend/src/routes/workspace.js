@@ -1,7 +1,9 @@
 const express = require("express");
+const requireAuth = require("../middleware/requireAuth");
 const pool = require("../db/pool");
-
+const bcrypt = require("bcryptjs");
 const router = express.Router();
+router.use(requireAuth);
 
 /**
  * Helper: build customer ledger from transactions (generated, no ledger table)
@@ -846,16 +848,24 @@ router.post("/customer/:id/delete-ledger", async (req, res) => {
     return res.status(400).json({ ok: false, error: "Invalid customer id" });
   }
 
-  if (!process.env.LEDGER_DELETE_PASSWORD) {
-    return res.status(500).json({
-      ok: false,
-      error: "LEDGER_DELETE_PASSWORD not set in backend .env",
-    });
-  }
+ const passwordHash = process.env.OWNER_PASSWORD_HASH;
 
-  if (password !== process.env.LEDGER_DELETE_PASSWORD) {
-    return res.status(401).json({ ok: false, error: "Wrong password" });
-  }
+if (!passwordHash) {
+  return res.status(500).json({
+    ok: false,
+    error: "Owner authentication is not configured.",
+  });
+}
+
+const passwordMatches = await bcrypt.compare(password, passwordHash);
+
+if (!passwordMatches) {
+  return res.status(401).json({
+    ok: false,
+    error: "Incorrect owner password.",
+  });
+}
+
 
   try {
   await pool.query("BEGIN");

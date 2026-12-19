@@ -1,16 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { apiGet, apiPost } from "../api/client";
 import "../styles/workspace.css";
-import {
-  editCustomerTransaction,
-  voidCustomerTransaction,
-} from "../api/client";
+
 import LeftPanel from "../components/LeftPanel";
 import WorkspaceHeader from "../components/WorkSpaceHeader";
 import PaymentCard from "../components/PaymentCard";
 import ServiceCard from "../components/ServiceCard";
 import TransactionItemsCard from "../components/TransactionItemsCard";
 import LedgerTable from "../components/LedgerTable";
+
 import { printLedger } from "../utils/printLedger";
 import { formatMoney } from "../utils/format";
 
@@ -19,56 +17,35 @@ export default function CustomerWorkspace() {
   const [loading, setLoading] = useState(false);
   const [workspaceError, setWorkspaceError] = useState("");
 
-  // Search + create
+  // Customer search
   const [searchText, setSearchText] = useState("");
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState("");
   const [searchResults, setSearchResults] = useState([]);
 
+  // Customer creation
   const [createLoading, setCreateLoading] = useState(false);
   const [createError, setCreateError] = useState("");
 
-  const [editOpen, setEditOpen] = useState(false);
-  const [voidOpen, setVoidOpen] = useState(false);
-  const [activeTx, setActiveTx] = useState(null);
+  // Customer directory
+  const [directoryLoading, setDirectoryLoading] = useState(false);
+  const [directoryError, setDirectoryError] = useState("");
+  const [directoryCustomers, setDirectoryCustomers] = useState([]);
+  const [dirSort, setDirSort] = useState("name_asc");
 
-  const [editForm, setEditForm] = useState({ date: "", notes: "", amount: "" });
-  const [voidReason, setVoidReason] = useState("");
-
+  // Delete ledger
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteErr, setDeleteErr] = useState("");
 
-  const [directoryLoading, setDirectoryLoading] = useState(false);
-  const [directoryError, setDirectoryError] = useState("");
-  const [directoryCustomers, setDirectoryCustomers] = useState([]);
-
-  const [dirSort, setDirSort] = useState("name_asc");
-
-  function openEdit(tx) {
-    setActiveTx(tx);
-    setEditForm({
-      date: tx.date?.slice(0, 10) || "", // assuming ISO date
-      notes: tx.notes || "",
-      amount:
-        tx.type === "SALE" ? "" : (tx.credit > 0 ? tx.credit : tx.debit) || "",
-    });
-    setEditOpen(true);
-  }
-
-  function openVoid(tx) {
-    setActiveTx(tx);
-    setVoidReason("");
-    setVoidOpen(true);
-  }
-
+  // Load customer directory
   async function loadCustomerDirectory() {
     setDirectoryError("");
     setDirectoryLoading(true);
+
     try {
-      // empty search = get all
-      const data = await apiGet(`/api/customers?include_balance=1`);
+      const data = await apiGet("/api/customers?include_balance=1");
       setDirectoryCustomers(data.customers || []);
     } catch (e) {
       setDirectoryError(e.message);
@@ -81,6 +58,130 @@ export default function CustomerWorkspace() {
     loadCustomerDirectory();
   }, []);
 
+  // Load individual customer workspace
+  async function loadWorkspace(customerId) {
+    window.scrollTo({
+      top: 0,
+      left: 0,
+      behavior: "instant",
+    });
+    setWorkspaceError("");
+    setLoading(true);
+
+    try {
+      const data = await apiGet(`/api/workspace/customer/${customerId}`);
+      setWorkspace(data.workspace);
+    } catch (e) {
+      setWorkspace(null);
+      setWorkspaceError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // Search customers
+  async function searchCustomers(q) {
+    const query = q.trim();
+
+    setSearchError("");
+    setSearchLoading(true);
+
+    try {
+      if (!query) {
+        setSearchResults([]);
+        return;
+      }
+
+      const data = await apiGet(
+        `/api/customers?search=${encodeURIComponent(query)}`,
+      );
+
+      setSearchResults(data.customers || []);
+    } catch (e) {
+      setSearchError(e.message);
+    } finally {
+      setSearchLoading(false);
+    }
+  }
+
+  // Create customer
+  async function createCustomer({ name, phone, address }) {
+    setCreateError("");
+    setCreateLoading(true);
+
+    try {
+      const data = await apiPost("/api/workspace/customer", {
+        name,
+        phone: phone || null,
+        address: address || null,
+      });
+
+      await loadWorkspace(data.customer.id);
+
+      setSearchText("");
+      setSearchResults([]);
+
+      await loadCustomerDirectory();
+    } catch (e) {
+      setCreateError(e.message);
+    } finally {
+      setCreateLoading(false);
+    }
+  }
+
+  // Add customer payment
+  async function addPayment({ amount, notes }) {
+    const customerId = workspace?.customer?.id;
+    if (!customerId) return;
+
+    const data = await apiPost(
+      `/api/workspace/customer/${customerId}/payment-and-refresh`,
+      {
+        amount,
+        notes: notes || null,
+      },
+    );
+
+    setWorkspace(data.workspace);
+    await loadCustomerDirectory();
+  }
+
+  // Add customer service
+  async function addService({ service_type, amount, notes }) {
+    const customerId = workspace?.customer?.id;
+    if (!customerId) return;
+
+    const data = await apiPost(
+      `/api/workspace/customer/${customerId}/service-and-refresh`,
+      {
+        service_type,
+        amount,
+        notes: notes || null,
+      },
+    );
+
+    setWorkspace(data.workspace);
+    await loadCustomerDirectory();
+  }
+
+  // Add customer sale
+  async function addSale({ notes, items }) {
+    const customerId = workspace?.customer?.id;
+    if (!customerId) return;
+
+    const data = await apiPost(
+      `/api/workspace/customer/${customerId}/sale-and-refresh`,
+      {
+        notes: notes || null,
+        items,
+      },
+    );
+
+    setWorkspace(data.workspace);
+    await loadCustomerDirectory();
+  }
+
+  // Delete customer ledger
   async function deleteLedger() {
     const customerId = workspace?.customer?.id;
     if (!customerId) return;
@@ -97,13 +198,15 @@ export default function CustomerWorkspace() {
         },
       );
 
-      if (!data.ok) throw new Error(data.error || "Delete failed");
+      if (!data.ok) {
+        throw new Error(data.error || "Delete failed");
+      }
 
       setDeleteOpen(false);
       setDeletePassword("");
 
-      // refresh workspace
       await loadWorkspace(customerId);
+      await loadCustomerDirectory();
     } catch (e) {
       setDeleteErr(e.message);
     } finally {
@@ -111,145 +214,12 @@ export default function CustomerWorkspace() {
     }
   }
 
-  async function submitEdit() {
-    if (!activeTx) return;
-
-    const payload = {
-      id: activeTx.id,
-      customerId: selectedCustomer.id, // you already have selected customer
-      date: editForm.date || null,
-      notes: editForm.notes || null,
-      amount: activeTx.type === "SALE" ? null : Number(editForm.amount),
-    };
-
-    await editCustomerTransaction(payload);
-
-    setEditOpen(false);
-    setActiveTx(null);
-
-    await loadCustomerLedger(); // <-- use YOUR existing function that fetches ledger + summary
-  }
-
-  async function submitVoid() {
-    if (!activeTx) return;
-
-    await voidCustomerTransaction({
-      id: activeTx.id,
-      customerId: selectedCustomer.id,
-      reason: voidReason,
-    });
-
-    setVoidOpen(false);
-    setActiveTx(null);
-
-    await loadCustomerLedger(); // <-- re-fetch
-  }
-
-  async function loadWorkspace(customerId) {
-    setWorkspaceError("");
-    setLoading(true);
-    try {
-      const data = await apiGet(`/api/workspace/customer/${customerId}`);
-      setWorkspace(data.workspace);
-    } catch (e) {
-      setWorkspace(null);
-      setWorkspaceError(e.message);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function searchCustomers(q) {
-    const query = q.trim();
-    setSearchError("");
-    setSearchLoading(true);
-    try {
-      if (!query) {
-        setSearchResults([]);
-        return;
-      }
-      const data = await apiGet(
-        `/api/customers?search=${encodeURIComponent(query)}`,
-      );
-      setSearchResults(data.customers || []);
-    } catch (e) {
-      setSearchError(e.message);
-    } finally {
-      setSearchLoading(false);
-    }
-  }
-
-  async function createCustomer({ name, phone, address }) {
-    setCreateError("");
-    setCreateLoading(true);
-    try {
-      const data = await apiPost(`/api/workspace/customer`, {
-        name,
-        phone: phone || null,
-        address: address || null,
-      });
-
-      await loadWorkspace(data.customer.id);
-
-      // reset left panel
-      setSearchText("");
-      setSearchResults([]);
-    } catch (e) {
-      setCreateError(e.message);
-    } finally {
-      setCreateLoading(false);
-    }
-  }
-
-  async function addPayment({ amount, notes }) {
-    const customerId = workspace?.customer?.id;
-    if (!customerId) return;
-
-    const data = await apiPost(
-      `/api/workspace/customer/${customerId}/payment-and-refresh`,
-      {
-        amount,
-        notes: notes || null,
-      },
-    );
-    setWorkspace(data.workspace);
-  }
-
-  async function addService({ service_type, amount, notes }) {
-    const customerId = workspace?.customer?.id;
-    if (!customerId) return;
-
-    const data = await apiPost(
-      `/api/workspace/customer/${customerId}/service-and-refresh`,
-      {
-        service_type,
-        amount,
-        notes: notes || null,
-      },
-    );
-    setWorkspace(data.workspace);
-  }
-
-  async function addSale({ notes, items }) {
-    const customerId = workspace?.customer?.id;
-    if (!customerId) return;
-
-    const data = await apiPost(
-      `/api/workspace/customer/${customerId}/sale-and-refresh`,
-      {
-        notes: notes || null,
-        items,
-      },
-    );
-    setWorkspace(data.workspace);
-  }
-
+  // Close customer workspace
   function closeWorkspace() {
     setWorkspace(null);
     setWorkspaceError("");
     setLoading(false);
 
-    // bring search back clean
     setSearchText("");
     setSearchResults([]);
     setSearchError("");
@@ -257,244 +227,302 @@ export default function CustomerWorkspace() {
     loadCustomerDirectory();
   }
 
-  const sortedDirectory = [...directoryCustomers].sort((a, b) => {
-    const ba = Number(a.closing_balance || 0);
-    const bb = Number(b.closing_balance || 0);
+  // Sort customer directory
+  const sortedDirectory = useMemo(() => {
+    return [...directoryCustomers].sort((a, b) => {
+      const balanceA = Number(a.closing_balance || 0);
+      const balanceB = Number(b.closing_balance || 0);
 
-    if (dirSort === "balance_desc") return bb - ba;
-    if (dirSort === "balance_asc") return ba - bb;
-    return (a.name || "").localeCompare(b.name || "");
-  });
+      if (dirSort === "balance_desc") {
+        return balanceB - balanceA;
+      }
 
-  const groupedByLetter =
-    dirSort === "name_asc"
-      ? sortedDirectory.reduce((acc, c) => {
-          const first = (c.name || "?").trim().charAt(0).toUpperCase() || "?";
-          if (!acc[first]) acc[first] = [];
-          acc[first].push(c);
-          return acc;
-        }, {})
-      : null;
+      if (dirSort === "balance_asc") {
+        return balanceA - balanceB;
+      }
+
+      return (a.name || "").localeCompare(b.name || "");
+    });
+  }, [directoryCustomers, dirSort]);
+
+  // Group customers alphabetically
+  const groupedByLetter = useMemo(() => {
+    if (dirSort !== "name_asc") return {};
+
+    return sortedDirectory.reduce((acc, customer) => {
+      const letter =
+        (customer.name || "?").trim().charAt(0).toUpperCase() || "?";
+
+      if (!acc[letter]) acc[letter] = [];
+      acc[letter].push(customer);
+
+      return acc;
+    }, {});
+  }, [sortedDirectory, dirSort]);
 
   return (
-    <div className="grid">
-      <LeftPanel
-        selectedCustomer={workspace?.customer || null}
-        onCloseLedger={closeWorkspace}
-        searchText={searchText}
-        searchLoading={searchLoading}
-        searchError={searchError}
-        searchResults={searchResults}
-        onSearch={(v) => {
-          setSearchText(v);
-          searchCustomers(v);
-        }}
-        onSelectCustomer={(id) => {
-          loadWorkspace(id);
-          setSearchText("");
-          setSearchResults([]);
-        }}
-        onCreateCustomer={async (payload) => {
-          await createCustomer(payload);
-          setSearchText("");
-          setSearchResults([]);
-        }}
-        createLoading={createLoading}
-        createError={createError}
-      />
+    <div
+      className={`customerWorkspacePage ${
+        workspace ? "customerWorkspacePageFull" : ""
+      }`}
+    >
+      {!workspace && (
+        <LeftPanel
+          selectedCustomer={workspace?.customer || null}
+          onCloseLedger={closeWorkspace}
+          searchText={searchText}
+          searchLoading={searchLoading}
+          searchError={searchError}
+          searchResults={searchResults}
+          onSearch={(value) => {
+            setSearchText(value);
+            searchCustomers(value);
+          }}
+          onSelectCustomer={(id) => {
+            loadWorkspace(id);
+            setSearchText("");
+            setSearchResults([]);
+          }}
+          onCreateCustomer={createCustomer}
+          createLoading={createLoading}
+          createError={createError}
+        />
+      )}
 
-      <section className="card">
-        <div className="cardBody">
-          {!workspace && !loading && (
-            <div>
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                }}
-              >
-                <div className="dirHeader">
-                  <h3 className="dirTitle">Customer List</h3>
-                </div>
+      <main className="customerMain">
+        {!workspace && !loading && (
+          <section className="customerDirectory">
+            <div className="customerPageHeading">
+              <div>
+                <span className="customerEyebrow">CUSTOMER MANAGEMENT</span>
+                <h2>Customer Directory</h2>
+                <p>
+                  Browse customer accounts and keep track of outstanding
+                  balances.
+                </p>
+              </div>
+
+              <div className="customerDirectoryControls">
                 <select
-                  className="input"
-                  style={{ width: 210 }}
+                  className="input customerSortSelect"
                   value={dirSort}
                   onChange={(e) => setDirSort(e.target.value)}
                 >
-                  <option value="name_asc">A → Z</option>
-                  <option value="balance_desc">Balance: High → Low</option>
-                  <option value="balance_asc">Balance: Low → High</option>
+                  <option value="name_asc">Name: A–Z</option>
+                  <option value="balance_desc">Balance: High to Low</option>
+                  <option value="balance_asc">Balance: Low to High</option>
                 </select>
+
                 <button
                   className="btn"
                   onClick={loadCustomerDirectory}
                   disabled={directoryLoading}
                 >
-                  {directoryLoading ? "Loading…" : "Refresh"}
+                  {directoryLoading ? "Refreshing…" : "↻ Refresh"}
                 </button>
               </div>
+            </div>
 
-              {directoryError && (
-                <div className="alertError" style={{ marginTop: 12 }}>
-                  {directoryError}
-                </div>
-              )}
+            <div className="customerDirectorySummary">
+              <div className="directorySummaryItem">
+                <span className="directorySummaryLabel">Total Customers</span>
+                <strong>{directoryCustomers.length}</strong>
+              </div>
 
-              {!directoryLoading && directoryCustomers.length === 0 && (
-                <div className="sectionHint" style={{ marginTop: 12 }}>
-                  No customers found.
-                </div>
-              )}
+              <div className="directorySummaryItem">
+                <span className="directorySummaryLabel">
+                  Outstanding Receivables
+                </span>
+                <strong>
+                  Rs{" "}
+                  {formatMoney(
+                    directoryCustomers.reduce(
+                      (total, customer) =>
+                        total +
+                        Math.max(0, Number(customer.closing_balance || 0)),
+                      0,
+                    ),
+                  )}
+                </strong>
+              </div>
+            </div>
 
-              {!directoryLoading &&
-                directoryCustomers.length > 0 &&
-                dirSort == "name_asc" && (
-                  <div className="dirWrap" style={{ marginTop: 12 }}>
-                    {Object.entries(
-                      directoryCustomers.reduce((acc, c) => {
-                        const first =
-                          (c.name || "?").trim().charAt(0).toUpperCase() || "?";
-                        if (!acc[first]) acc[first] = [];
-                        acc[first].push(c);
-                        return acc;
-                      }, {}),
-                    )
-                      .sort(([a], [b]) => a.localeCompare(b))
-                      .map(([letter, list]) => (
-                        <div key={letter} className="dirSection">
-                          <div className="dirSectionHead">
-                            <div className="dirCount">{list.length} </div>
+            {directoryError && (
+              <div className="alertError customerError">{directoryError}</div>
+            )}
+
+            {directoryLoading && (
+              <div className="customerEmptyState">
+                <div className="customerLoadingIcon">↻</div>
+                <strong>Loading customers</strong>
+                <p>Please wait while we fetch your customer directory.</p>
+              </div>
+            )}
+
+            {!directoryLoading && directoryCustomers.length === 0 && (
+              <div className="customerEmptyState">
+                <div className="customerEmptyIcon">♙</div>
+                <strong>No customers yet</strong>
+                <p>
+                  Search for an existing customer or create a new account using
+                  the panel on the left.
+                </p>
+              </div>
+            )}
+
+            {!directoryLoading && directoryCustomers.length > 0 && (
+              <div className="customerDirectoryList">
+                {dirSort === "name_asc" ? (
+                  Object.entries(groupedByLetter).map(([letter, customers]) => (
+                    <div className="dirSection" key={letter}>
+                      <div className="dirSectionHead">
+                        <span className="dirLetter">{letter}</span>
+                        <span className="dirCount">
+                          {customers.length} customers
+                        </span>
+                      </div>
+
+                      <div className="dirList">
+                        {customers.map((customer) => (
+                          <button
+                            key={customer.id}
+                            className="dirRow"
+                            onClick={() => loadWorkspace(customer.id)}
+                          >
+                            <div className="dirLeft">
+                              <div className="dirAvatar">
+                                {(customer.name || "?")
+                                  .trim()
+                                  .charAt(0)
+                                  .toUpperCase()}
+                              </div>
+
+                              <div className="customerDirectoryInfo">
+                                <div className="dirName">{customer.name}</div>
+                                <div className="dirMeta">
+                                  {customer.phone || "No phone"}
+                                  {customer.address
+                                    ? ` · ${customer.address}`
+                                    : ""}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="dirRight">
+                              <span
+                                className={`dirHintPill ${
+                                  Number(customer.closing_balance || 0) > 0
+                                    ? "customerBalanceDue"
+                                    : Number(customer.closing_balance || 0) < 0
+                                      ? "customerBalanceAdvance"
+                                      : "customerBalanceClear"
+                                }`}
+                              >
+                                Rs {formatMoney(customer.closing_balance || 0)}
+                              </span>
+
+                              <span className="customerOpenLabel">
+                                Open account →
+                              </span>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <div className="dirSection">
+                    <div className="dirSectionHead">
+                      <span className="dirLetter">
+                        Sorted by outstanding balance
+                      </span>
+                      <span className="dirCount">
+                        {sortedDirectory.length} customers
+                      </span>
+                    </div>
+
+                    <div className="dirList">
+                      {sortedDirectory.map((customer) => (
+                        <button
+                          key={customer.id}
+                          className="dirRow"
+                          onClick={() => loadWorkspace(customer.id)}
+                        >
+                          <div className="dirLeft">
+                            <div className="dirAvatar">
+                              {(customer.name || "?")
+                                .trim()
+                                .charAt(0)
+                                .toUpperCase()}
+                            </div>
+
+                            <div className="customerDirectoryInfo">
+                              <div className="dirName">{customer.name}</div>
+                              <div className="dirMeta">
+                                {customer.phone || "No phone"}
+                                {customer.address
+                                  ? ` · ${customer.address}`
+                                  : ""}
+                              </div>
+                            </div>
                           </div>
 
-                          <div className="dirList">
-                            {list
-                              .sort((x, y) =>
-                                (x.name || "").localeCompare(y.name || ""),
-                              )
-                              .map((c) => (
-                                <button
-                                  key={c.id}
-                                  className="dirRow"
-                                  onClick={() => loadWorkspace(c.id)}
-                                >
-                                  <div className="dirLeft">
-                                    <div className="dirAvatar">
-                                      {(c.name || "?")
-                                        .trim()
-                                        .charAt(0)
-                                        .toUpperCase()}
-                                    </div>
+                          <div className="dirRight">
+                            <span
+                              className={`dirHintPill ${
+                                Number(customer.closing_balance || 0) > 0
+                                  ? "customerBalanceDue"
+                                  : "customerBalanceClear"
+                              }`}
+                            >
+                              Rs {formatMoney(customer.closing_balance || 0)}
+                            </span>
 
-                                    <div style={{ minWidth: 0 }}>
-                                      <div className="dirName">{c.name}</div>
-                                      <div className="dirMeta">
-                                        {c.phone || "-"}{" "}
-                                        {c.address ? `• ${c.address}` : ""}
-                                      </div>
-                                    </div>
-                                  </div>
-
-                                  <div className="dirRight">
-                                    <span
-                                      className="dirHintPill"
-                                      style={{
-                                        borderColor: "var(--border)",
-                                        color:
-                                          Number(c.closing_balance || 0) > 0
-                                            ? "var(--debit)"
-                                            : "var(--credit)",
-                                        fontWeight: 900,
-                                      }}
-                                      title="Closing balance"
-                                    >
-                                      Rs {formatMoney(c.closing_balance || 0)}
-                                    </span>
-                                    <span className="dirHintPill">Open</span>
-                                    <span>→</span>
-                                  </div>
-                                </button>
-                              ))}
+                            <span className="customerOpenLabel">
+                              Open account →
+                            </span>
                           </div>
-                        </div>
+                        </button>
                       ))}
+                    </div>
                   </div>
                 )}
-            </div>
-          )}
+              </div>
+            )}
+          </section>
+        )}
 
-          {dirSort !== "name_asc" && (
-            <div className="dirSection">
-              <div className="dirSectionHead">
-                <div className="dirLetter">Sorted by balance</div>
-                <div className="dirCount">{sortedDirectory.length}</div>
+        {loading && (
+          <div className="customerLoadingState">
+            <div className="customerLoadingIcon">↻</div>
+            <strong>Opening customer ledger…</strong>
+            <p>Fetching account details and transaction history.</p>
+          </div>
+        )}
+
+        {workspaceError && (
+          <div className="alertError customerError">{workspaceError}</div>
+        )}
+
+        {workspace && (
+          <div className="customerLedgerPage">
+            <button className="customerBackButton" onClick={closeWorkspace}>
+              ← Back to Customer Directory
+            </button>
+            <div className="customerLedgerTop">
+              <div>
+                <span className="customerEyebrow">
+                  CUSTOMER ACCOUNT / LEDGER
+                </span>
+                <h2>{workspace.customer.name}</h2>
+                <p>
+                  Manage payments, services, sales and account transactions.
+                </p>
               </div>
 
-              <div className="dirList">
-                {sortedDirectory.map((c) => (
-                  <button
-                    key={c.id}
-                    className="dirRow"
-                    onClick={() => loadWorkspace(c.id)}
-                  >
-                    <div className="dirLeft">
-                      <div className="dirAvatar">
-                        {(c.name || "?").trim().charAt(0).toUpperCase()}
-                      </div>
-                      <div style={{ minWidth: 0 }}>
-                        <div className="dirName">{c.name}</div>
-                        <div className="dirMeta">
-                          {c.phone || "-"} {c.address ? `• ${c.address}` : ""}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="dirRight">
-                      <span
-                        className="dirHintPill"
-                        style={{
-                          color:
-                            Number(c.closing_balance || 0) > 0
-                              ? "var(--debit)"
-                              : "var(--credit)",
-                          fontWeight: 900,
-                        }}
-                      >
-                        Rs {formatMoney(c.closing_balance || 0)}
-                      </span>
-                      <span className="dirHintPill">Open</span>
-                      <span>→</span>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {loading && <div className="sectionHint">Loading workspace…</div>}
-
-          {workspaceError && <div className="alertError">{workspaceError}</div>}
-
-          {workspace && (
-            <>
-              <div style={{ margin: 12, width: "100%" }}></div>
-
-              <div
-                style={{
-                  marginTop: 12,
-                  display: "flex",
-                  gap: 10,
-                  flexWrap: "wrap",
-                }}
-              >
+              <div className="customerLedgerActions">
                 <button
-                  className="btn"
-                  style={{
-                    background: "#54a54d",
-                    marginBottom: 5,
-                    color: "white",
-                  }}
+                  className="btn customerExportButton"
                   onClick={() =>
                     window.open(
                       `/api/workspace/customer/${workspace.customer.id}/export`,
@@ -502,16 +530,11 @@ export default function CustomerWorkspace() {
                     )
                   }
                 >
-                  Export (CSV)
+                  ↓ Export CSV
                 </button>
 
                 <button
-                  className="btn"
-                  style={{
-                    background: "#2b6adf",
-                    marginBottom: 5,
-                    color: "white",
-                  }}
+                  className="btn customerPrintButton"
                   onClick={() =>
                     printLedger({
                       title: "Customer Ledger",
@@ -521,204 +544,115 @@ export default function CustomerWorkspace() {
                     })
                   }
                 >
-                  Print
+                  Print Ledger
                 </button>
 
                 <button
-                  className="btn btnDanger"
-                  style={{
-                    background: "#e94343",
-                    marginBottom: 5,
-                    color: "white",
-                  }}
+                  className="btn btnDanger customerDeleteButton"
                   onClick={() => {
                     setDeleteErr("");
+                    setDeletePassword("");
                     setDeleteOpen(true);
                   }}
                 >
                   Delete Ledger
                 </button>
               </div>
-              <WorkspaceHeader
-                customer={workspace.customer}
-                closing={workspace.closing_balance}
-                ledger={workspace.ledger || []}
+            </div>
+
+            <WorkspaceHeader
+              customer={workspace.customer}
+              closing={workspace.closing_balance}
+              ledger={workspace.ledger || []}
+            />
+
+            <div className="customerEntryGrid">
+              <div className="customerEntryCard">
+                <PaymentCard onSubmit={addPayment} />
+              </div>
+
+              <div className="customerEntryCard">
+                <ServiceCard onSubmit={addService} />
+              </div>
+            </div>
+
+            <div className="customerSaleSection">
+              <TransactionItemsCard
+                mode="sale"
+                items={workspace.items || []}
+                onSubmit={addSale}
               />
+            </div>
 
-              <div
-                style={{
-                  display: "flex",
-                  alignContent: "end",
-                  gap: 16,
-                  flexWrap: "wrap",
-                  marginTop: 14,
+            <div className="customerLedgerTable">
+              <LedgerTable
+                rows={workspace.ledger || []}
+                items={workspace.items || []}
+                scope="customer"
+                ownerId={workspace.customer.id}
+                onWorkspaceUpdate={(updatedWorkspace) => {
+                  setWorkspace(updatedWorkspace);
+                  loadCustomerDirectory();
                 }}
+              />
+            </div>
+          </div>
+        )}
+      </main>
+
+      {deleteOpen && (
+        <div className="modalBack">
+          <div className="modal customerDeleteModal">
+            <div className="customerDeleteHeading">
+              <div className="customerDeleteIcon">!</div>
+              <div>
+                <h3>Delete Customer Ledger</h3>
+                <p>This action requires password confirmation.</p>
+              </div>
+            </div>
+
+            <div className="customerDeleteWarning">
+              This will void all transactions belonging to{" "}
+              <strong>{workspace?.customer?.name}</strong>. The audit history
+              will be retained, but the transactions will no longer affect the
+              ledger balance.
+            </div>
+
+            {deleteErr && <div className="alertError">{deleteErr}</div>}
+
+            <label>Confirm Owner Password</label>
+            <input
+              type="password"
+              value={deletePassword}
+              onChange={(e) => setDeletePassword(e.target.value)}
+              placeholder="Enter your password"
+              autoComplete="current-password"
+            />
+
+            <div className="customerDeleteActions">
+              <button
+                className="btn"
+                onClick={() => {
+                  setDeleteOpen(false);
+                  setDeletePassword("");
+                  setDeleteErr("");
+                }}
+                disabled={deleteBusy}
               >
-                <div style={{ flex: "1 1 380px" }}>
-                  <PaymentCard onSubmit={addPayment} />
-                </div>
-                <div style={{ flex: "1 1 380px" }}>
-                  <ServiceCard onSubmit={addService} />
-                </div>
-              </div>
+                Cancel
+              </button>
 
-              <div style={{ marginTop: 16 }}>
-                <TransactionItemsCard
-                  mode="sale"
-                  items={workspace.items || []}
-                  onSubmit={addSale}
-                />
-              </div>
-
-              <div style={{ marginTop: 16 }}>
-                <LedgerTable
-                  rows={workspace.ledger}
-                  items={workspace.items}
-                  scope="customer"
-                  ownerId={workspace.customer.id}
-                  onWorkspaceUpdate={(ws) => setWorkspace(ws)}
-                />
-              </div>
-            </>
-          )}
-
-          {editOpen && (
-            <div className="modalBack">
-              <div className="modal">
-                <h3>Edit Transaction</h3>
-                <p style={{ opacity: 0.8 }}>
-                  Type: <b>{activeTx?.type}</b>
-                  {activeTx?.type === "SALE" &&
-                    " (Sale amount is item-wise, so only date/notes here)"}
-                </p>
-
-                <label>Date</label>
-                <input
-                  type="date"
-                  value={editForm.date}
-                  onChange={(e) =>
-                    setEditForm((p) => ({ ...p, date: e.target.value }))
-                  }
-                />
-
-                <label>Notes</label>
-                <input
-                  value={editForm.notes}
-                  onChange={(e) =>
-                    setEditForm((p) => ({ ...p, notes: e.target.value }))
-                  }
-                />
-
-                {activeTx?.type !== "SALE" && (
-                  <>
-                    <label>Amount</label>
-                    <input
-                      type="number"
-                      value={editForm.amount}
-                      onChange={(e) =>
-                        setEditForm((p) => ({ ...p, amount: e.target.value }))
-                      }
-                    />
-                  </>
-                )}
-
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "flex-end",
-                    gap: 8,
-                    marginTop: 12,
-                  }}
-                >
-                  <button onClick={() => setEditOpen(false)}>Cancel</button>
-                  <button onClick={submitEdit}>Save</button>
-                </div>
-              </div>
+              <button
+                className="btn btnDanger"
+                onClick={deleteLedger}
+                disabled={deleteBusy || !deletePassword}
+              >
+                {deleteBusy ? "Deleting…" : "Confirm Delete"}
+              </button>
             </div>
-          )}
-
-          {voidOpen && (
-            <div className="modalBack">
-              <div className="modal">
-                <h3>Void Transaction</h3>
-                <p style={{ opacity: 0.8 }}>
-                  This removes it from the ledger but keeps it in history.
-                </p>
-
-                <label>Reason</label>
-                <input
-                  value={voidReason}
-                  onChange={(e) => setVoidReason(e.target.value)}
-                />
-
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "flex-end",
-                    gap: 8,
-                    marginTop: 12,
-                  }}
-                >
-                  <button onClick={() => setVoidOpen(false)}>Cancel</button>
-                  <button
-                    onClick={submitVoid}
-                    style={{ background: "#b00020", color: "white" }}
-                  >
-                    Void
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {deleteOpen && (
-            <div className="modalBack">
-              <div className="modal">
-                <h3 style={{ marginTop: 0 }}>Delete Customer Ledger</h3>
-
-                <div className="muted" style={{ marginBottom: 10 }}>
-                  This will void ALL transactions for this customer
-                  (audit-safe). Continue only if you are sure.
-                </div>
-
-                {deleteErr && <div className="alertError">{deleteErr}</div>}
-
-                <label>Confirm Password</label>
-                <input
-                  type="password"
-                  value={deletePassword}
-                  onChange={(e) => setDeletePassword(e.target.value)}
-                  placeholder="Enter delete password"
-                />
-
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "flex-end",
-                    gap: 8,
-                    marginTop: 12,
-                  }}
-                >
-                  <button
-                    className="btn"
-                    onClick={() => setDeleteOpen(false)}
-                    disabled={deleteBusy}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    className="btn btnDanger"
-                    onClick={deleteLedger}
-                    disabled={deleteBusy}
-                  >
-                    {deleteBusy ? "Deleting…" : "Confirm Delete"}
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
+          </div>
         </div>
-      </section>
+      )}
     </div>
   );
 }

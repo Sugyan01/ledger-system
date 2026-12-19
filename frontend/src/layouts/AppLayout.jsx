@@ -1,19 +1,18 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useState } from "react";
+
+const navigation = [
+  { name: "Dashboard", path: "/", icon: "▦" },
+  { name: "Customer Workspace", path: "/workspace", icon: "▤" },
+  { name: "Items Catalogue", path: "/items", icon: "▧" },
+  { name: "Dealer Accounts", path: "/dealers", icon: "▥" },
+];
 
 export default function AppLayout() {
   const { logout } = useAuth();
   const navigate = useNavigate();
-
-  const linkStyle = ({ isActive }) => ({
-    padding: "10px 12px",
-    borderRadius: 12,
-    border: "1px solid var(--border)",
-    background: isActive ? "var(--primary-soft)" : "white",
-    color: isActive ? "var(--primary)" : "var(--text)",
-    fontWeight: 700,
-  });
-
+  const [logoutConfirm, setLogoutConfirm] = useState(false);
   async function handleLogout() {
     try {
       await logout();
@@ -24,66 +23,94 @@ export default function AppLayout() {
   }
 
   return (
-    <>
-      <header className="header">
-        <div className="headerInner">
+    <div className="appShell">
+      <aside className="sidebar">
+        <div className="sidebarBrand">
+          <div className="brandLogo">BI</div>
           <div>
-            <h1 className="brandTitle">Bishnu Iron Store</h1>
-            <p className="brandSub">Ledger system</p>
+            <h2>Bishnu Iron</h2>
+            <p>STORE MANAGEMENT</p>
+          </div>
+        </div>
+
+        <div className="sidebarSectionLabel">MAIN MENU</div>
+
+        <nav className="sidebarNav">
+          {navigation.map((item) => (
+            <NavLink
+              key={item.path}
+              to={item.path}
+              end={item.path === "/"}
+              className={({ isActive }) =>
+                `sidebarLink ${isActive ? "active" : ""}`
+              }
+            >
+              <span className="sidebarIcon">{item.icon}</span>
+              <span>{item.name}</span>
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="sidebarFooter">
+          <div className="sidebarStore">
+            <div className="storeStatusDot" />
+            <div>
+              <strong>Store Active</strong>
+              <span>Owner account</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <div className="mainArea">
+        <header className="topbar">
+          <div>
+            <p className="topbarEyebrow">BISHNU IRON STORE</p>
+            <h1 className="topbarTitle">Management Portal</h1>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <div className="badge">
-              <span className="dot" />
-              Bishnu Iron
+          <div className="topbarRight">
+            <div className="ownerProfile">
+              <div className="ownerAvatar">O</div>
+              <div className="ownerDetails">
+                <strong>Owner</strong>
+                <span>Administrator</span>
+              </div>
             </div>
 
             <button
-              onClick={handleLogout}
-              style={{
-                padding: "9px 13px",
-                borderRadius: 10,
-                border: "1px solid var(--border)",
-                background: "white",
-                color: "#dc2626",
-                fontWeight: 700,
-                cursor: "pointer",
-              }}
+              className="logoutButton"
+              onClick={() => setLogoutConfirm(true)}
             >
+              <span>↪</span>
               Logout
             </button>
           </div>
+        </header>
+
+        <main className="pageContent">
+          <Outlet />
+        </main>
+      </div>
+      {logoutConfirm && (
+        <div className="modalBack">
+          <div className="modal logoutConfirmModal">
+            <h3>Confirm Logout</h3>
+
+            <p>Are you sure you want to log out of your account?</p>
+
+            <div className="logoutConfirmActions">
+              <button className="btn" onClick={() => setLogoutConfirm(false)}>
+                Cancel
+              </button>
+
+              <button className="btn btnDanger" onClick={handleLogout}>
+                Yes, Logout
+              </button>
+            </div>
+          </div>
         </div>
-      </header>
-
-      <main className="container">
-        <div
-          style={{
-            display: "flex",
-            gap: 10,
-            flexWrap: "wrap",
-            marginBottom: 14,
-          }}
-        >
-          <NavLink to="/" style={linkStyle}>
-            Home
-          </NavLink>
-
-          <NavLink to="/workspace" style={linkStyle}>
-            Workspace
-          </NavLink>
-
-          <NavLink to="/items" style={linkStyle}>
-            Items
-          </NavLink>
-
-          <NavLink to="/dealers" style={linkStyle}>
-            Dealers
-          </NavLink>
-        </div>
-
-        <Outlet />
-      </main>
-    </>
+      )}
+    </div>
   );
 }
