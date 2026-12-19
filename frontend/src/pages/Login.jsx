@@ -6,7 +6,7 @@ export default function Login() {
   const { user, login, loading } = useAuth();
   const location = useLocation();
 
-  const [username, setUsername] = useState("owner");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);

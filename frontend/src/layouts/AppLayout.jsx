@@ -12,6 +12,8 @@ const navigation = [
 export default function AppLayout() {
   const { logout } = useAuth();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const username = user?.username || "Owner";
   const [logoutConfirm, setLogoutConfirm] = useState(false);
   async function handleLogout() {
     try {
@@ -71,9 +73,11 @@ export default function AppLayout() {
 
           <div className="topbarRight">
             <div className="ownerProfile">
-              <div className="ownerAvatar">O</div>
+              <div className="ownerAvatar">
+                {username.charAt(0).toUpperCase()}
+              </div>
               <div className="ownerDetails">
-                <strong>Owner</strong>
+                <strong>{username}</strong>
                 <span>Administrator</span>
               </div>
             </div>
