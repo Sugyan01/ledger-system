@@ -1,8 +1,15 @@
+
 require("dotenv").config();
 
 const express = require("express");
 const cors = require("cors");
+const cookieParser = require("cookie-parser");
+
 const pool = require("./src/db/pool");
+
+const authRouter = require("./src/routes/auth");
+const requireAuth = require("./src/middleware/requireAuth");
+
 const customersRouter = require("./src/routes/customers");
 const transactionsRouter = require("./src/routes/transactions");
 const machinesRouter = require("./src/routes/machines");
@@ -33,23 +40,31 @@ app.use(
 );
 
 app.use(express.json());
+app.use(cookieParser());
 
 app.get("/", (req, res) => {
   res.send("Ledger backend is running");
 });
 
-// 1) Health check
+// Public health check
 app.get("/api/health", (req, res) => {
   res.json({ ok: true, message: "Backend is running" });
 });
 
-// 2) DB test endpoint
+// Authentication routes
+app.use("/api/auth", authRouter);
+
+// Protect all remaining API routes
+app.use("/api", requireAuth);
+
+// Database test endpoint
 app.get("/api/db-test", async (req, res) => {
   try {
     const result = await pool.query("SELECT NOW() as server_time;");
     res.json({ ok: true, server_time: result.rows[0].server_time });
   } catch (err) {
     console.error("DB test failed:", err);
+
     res.status(500).json({
       ok: false,
       error: "Database connection failed",
@@ -58,6 +73,7 @@ app.get("/api/db-test", async (req, res) => {
   }
 });
 
+// Existing ledger routes
 app.use("/api/customers", customersRouter);
 app.use("/api/transactions", transactionsRouter);
 app.use("/api/machines", machinesRouter);
@@ -68,7 +84,7 @@ app.use("/api/dealer-workspace", dealerWorkspaceRouter);
 app.use("/api/dashboard", dashboardRouter);
 app.use("/api/admin", adminRouter);
 
-// Optional: only run cron outside local dev if you really want it in production
+// Optional daily backup
 if (process.env.ENABLE_BACKUPS === "true") {
   cron.schedule("5 2 * * *", async () => {
     try {
@@ -81,6 +97,7 @@ if (process.env.ENABLE_BACKUPS === "true") {
 }
 
 const PORT = process.env.PORT || 5000;
+
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });

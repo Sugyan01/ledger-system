@@ -1,6 +1,10 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 
 export default function AppLayout() {
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+
   const linkStyle = ({ isActive }) => ({
     padding: "10px 12px",
     borderRadius: 12,
@@ -9,6 +13,15 @@ export default function AppLayout() {
     color: isActive ? "var(--primary)" : "var(--text)",
     fontWeight: 700,
   });
+
+  async function handleLogout() {
+    try {
+      await logout();
+      navigate("/login", { replace: true });
+    } catch (error) {
+      console.error("Logout failed:", error);
+    }
+  }
 
   return (
     <>
@@ -19,9 +32,26 @@ export default function AppLayout() {
             <p className="brandSub">Ledger system</p>
           </div>
 
-          <div className="badge">
-            <span className="dot" />
-            Bishnu Iron
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <div className="badge">
+              <span className="dot" />
+              Bishnu Iron
+            </div>
+
+            <button
+              onClick={handleLogout}
+              style={{
+                padding: "9px 13px",
+                borderRadius: 10,
+                border: "1px solid var(--border)",
+                background: "white",
+                color: "#dc2626",
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+            >
+              Logout
+            </button>
           </div>
         </div>
       </header>
@@ -38,12 +68,15 @@ export default function AppLayout() {
           <NavLink to="/" style={linkStyle}>
             Home
           </NavLink>
+
           <NavLink to="/workspace" style={linkStyle}>
             Workspace
           </NavLink>
+
           <NavLink to="/items" style={linkStyle}>
             Items
           </NavLink>
+
           <NavLink to="/dealers" style={linkStyle}>
             Dealers
           </NavLink>
