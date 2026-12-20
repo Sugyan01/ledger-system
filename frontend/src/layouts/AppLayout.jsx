@@ -30,7 +30,7 @@ export default function AppLayout() {
         <div className="sidebarBrand">
           <div className="brandLogo">BI</div>
           <div>
-            <h2>Bishnu Iron</h2>
+            <h2>Gomendra Hardware</h2>
             <p>STORE MANAGEMENT</p>
           </div>
         </div>
