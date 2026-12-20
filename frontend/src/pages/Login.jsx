@@ -38,7 +38,7 @@ export default function Login() {
       <div style={styles.card}>
         <div style={styles.logo}>BI</div>
 
-        <h1 style={styles.title}>Bishnu Iron Store</h1>
+        <h1 style={styles.title}>Gomendra Iron Store</h1>
         <p style={styles.subtitle}>Ledger Management System</p>
 
         <form onSubmit={handleSubmit}>
